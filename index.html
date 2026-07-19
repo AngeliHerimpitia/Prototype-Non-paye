@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Tampon Non Payé sur Image</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 {
+    font-size: 20px;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+    text-transform: uppercase;
+    border-bottom: 2px solid #fff;
+    padding-bottom: 10px;
+    width: 100%;
+    max-width: 900px;
+    text-align: center;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 15px;
+    width: 100%;
+    max-width: 900px;
+    justify-content: center;
+  }
+  button {
+    background: #000;
+    color: #fff;
+    border: 1px solid #fff;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 14px;
+    border-radius: 3px;
+  }
+  button:hover {
+    background: #fff;
+    color: #000;
+  }
+  input[type="file"] {
+    color: #fff;
+  }
+  #dropZone {
+    width: 100%;
+    max-width: 900px;
+    border: 2px dashed #fff;
+    padding: 15px;
+    text-align: center;
+    margin-bottom: 15px;
+    font-size: 13px;
+  }
+  #canvasWrapper {
+    position: relative;
+    border: 1px solid #fff;
+    max-width: 100%;
+    overflow: auto;
+    background: #111;
+  }
+  canvas {
+    display: block;
+    max-width: 100%;
+  }
+  .hint {
+    font-size: 12px;
+    color: #aaa;
+    max-width: 900px;
+    margin-top: 10px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<h1>Tampon "Non Payé" sur image</h1>
+
+<div id="dropZone">
+  Glisse une image ici, ou choisis un fichier :<br><br>
+  <input type="file" id="fileInput" accept="image/*">
+</div>
+
+<div class="toolbar">
+  <button id="stampBtn">Remplir l'image de "Non Payé"</button>
+  <button id="resetBtn">Réinitialiser (retirer le texte)</button>
+  <button id="downloadBtn">Télécharger l'image</button>
+</div>
+
+<div id="canvasWrapper">
+  <canvas id="canvas"></canvas>
+</div>
+
+<p class="hint">
+  Importe une image, puis clique sur "Remplir l'image de Non Payé" : le texte rouge vertical se répète automatiquement partout sur l'image, en une seule fois.
+  Ensuite clique sur "Télécharger l'image" pour sauvegarder le résultat en PNG.
+  <br><br>
+  <strong>Sur téléphone :</strong> si le téléchargement ne se lance pas automatiquement (fréquent sur iPhone/Safari), l'image s'ouvre dans un nouvel onglet — fais alors un appui long dessus puis choisis "Enregistrer l'image".
+</p>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+const dropZone = document.getElementById('dropZone');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const stampBtn = document.getElementById('stampBtn');
+const resetBtn = document.getElementById('resetBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+
+const FIXED_TEXT = 'Non Payé';
+const FIXED_SIZE = 30;
+
+let img = new Image();
+let hasImage = false;
+
+function loadImageFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    img = new Image();
+    img.onload = function() {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      hasImage = true;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+fileInput.addEventListener('change', (e) => {
+  loadImageFile(e.target.files[0]);
+});
+
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.style.background = '#222';
+});
+dropZone.addEventListener('dragleave', () => {
+  dropZone.style.background = 'transparent';
+});
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.style.background = 'transparent';
+  if (e.dataTransfer.files.length > 0) {
+    loadImageFile(e.dataTransfer.files[0]);
+  }
+});
+
+function drawBase() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+}
+
+function stampWatermark() {
+  if (!hasImage) {
+    alert("Importe d'abord une image.");
+    return;
+  }
+  drawBase();
+
+  ctx.save();
+  ctx.fillStyle = 'red';
+  ctx.font = 'bold ' + FIXED_SIZE + 'px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Un seul grand texte vertical, centré, qui traverse toute l'image
+  const chars = FIXED_TEXT.split('');
+  // Taille calculée pour que le texte occupe presque toute la hauteur de l'image
+  const size = (canvas.height * 0.85) / chars.length;
+  const lineHeight = size * 1.15;
+  const totalHeight = chars.length * lineHeight;
+
+  ctx.font = 'bold ' + size + 'px Arial';
+
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  let startY = -totalHeight / 2 + lineHeight / 2;
+  chars.forEach((ch, i) => {
+    ctx.fillText(ch, 0, startY + i * lineHeight);
+  });
+  ctx.restore();
+  ctx.restore();
+}
+
+stampBtn.addEventListener('click', stampWatermark);
+
+resetBtn.addEventListener('click', () => {
+  if (!hasImage) return;
+  drawBase();
+});
+
+downloadBtn.addEventListener('click', () => {
+  if (!hasImage) {
+    alert("Importe d'abord une image.");
+    return;
+  }
+  canvas.toBlob(function(blob) {
+    if (!blob) {
+      alert("Le téléchargement a échoué, réessaie.");
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'image-non-paye.png';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    // Sur certains navigateurs mobiles (surtout iPhone/Safari), le téléchargement
+    // automatique peut ne pas se déclencher : l'image s'ouvre juste dans un onglet.
+    // Dans ce cas, il suffit de faire un appui long sur l'image puis "Enregistrer l'image".
+  }, 'image/png');
+});
+</script>
+
+</body>
+</html>
